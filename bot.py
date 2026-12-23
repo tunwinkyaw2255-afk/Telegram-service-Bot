@@ -2,16 +2,12 @@ import os
 import logging
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import (
-    Application,
-    CommandHandler,
-    CallbackQueryHandler,
-    MessageHandler,
-    ContextTypes,
-    filters
+    Application, CommandHandler, CallbackQueryHandler,
+    MessageHandler, ContextTypes, filters
 )
 
-TOKEN = os.getenv("BOT_TOKEN")
-ADMIN_ID = int(os.getenv("ADMIN_ID", "0"))
+TOKEN = os.getenv("9146145885:AAHpFUPDZUnCv1osrEsDKimsMN3N6fUOpoM")
+ADMIN_ID = int(os.getenv("7104077346", "0"))
 
 SERVICES = {
     "views": ("Telegram Post Views", "100K = 1,000 Ks"),
@@ -24,114 +20,87 @@ orders = {}
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     keyboard = [
-        [InlineKeyboardButton(name, callback_data=key)]
-        for key, (name, price) in SERVICES.items()
+        [InlineKeyboardButton(n, callback_data=k)]
+        for k, (n, p) in SERVICES.items()
     ]
     await update.message.reply_text(
-        "မင်္ဂလာပါ။ ဝယ်ယူလိုသော Service ကိုရွေးချယ်ပါ။",
+        "မင်္ဂလာပါ။ ဝယ်ယူလိုသော Service ရွေးပါ။",
         reply_markup=InlineKeyboardMarkup(keyboard)
     )
 
 async def choose(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    query = update.callback_query
-    await query.answer()
+    q = update.callback_query
+    await q.answer()
 
-    key = query.data
-    name, price = SERVICES[key]
-
-    orders[query.from_user.id] = {
-        "service": name,
-        "price": price
-    }
-
+    name, price = SERVICES[q.data]
+    orders[q.from_user.id] = {"service": name, "price": price}
     context.user_data["step"] = "link"
 
-    await query.message.reply_text(
-        f"ရွေးချယ်ထားသော Service: {name}\n"
-        f"ဈေးနှုန်း: {price}\n\n"
-        "Service လုပ်ဆောင်မည့် Link ကို ပို့ပေးပါ။"
+    await q.message.reply_text(
+        f"{name}\nဈေးနှုန်း: {price}\n\nService Link ပို့ပါ။"
     )
 
-async def message_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    user_id = update.effective_user.id
+async def messages(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    uid = update.effective_user.id
     step = context.user_data.get("step")
 
     if step == "link":
-        orders[user_id]["link"] = update.message.text
+        orders[uid]["link"] = update.message.text
         context.user_data["step"] = "receipt"
-
         await update.message.reply_text(
-            "KPay ဖြင့် ငွေလွှဲပြီး ပြေစာ Screenshot ပို့ပေးပါ။"
+            "ငွေလွှဲပြီး ပြေစာ Screenshot ပို့ပါ။"
         )
 
     elif step == "receipt" and update.message.photo:
-        order = orders[user_id]
-
-        caption = (
-            f"NEW ORDER\n"
-            f"Customer: {update.effective_user.full_name}\n"
-            f"User ID: {user_id}\n"
-            f"Service: {order['service']}\n"
-            f"Price: {order['price']}\n"
-            f"Link: {order['link']}"
-        )
+        order = orders[uid]
 
         await context.bot.send_photo(
-            chat_id=ADMIN_ID,
-            photo=update.message.photo[-1].file_id,
-            caption=caption,
-            reply_markup=InlineKeyboardMarkup([
-                [
-                    InlineKeyboardButton(
-                        "Approve",
-                        callback_data=f"approve_{user_id}"
-                    ),
-                    InlineKeyboardButton(
-                        "Reject",
-                        callback_data=f"reject_{user_id}"
-                    )
-                ]
-            ])
+            ADMIN_ID,
+            update.message.photo[-1].file_id,
+            caption=(
+                f"NEW ORDER\n"
+                f"Customer ID: {uid}\n"
+                f"Service: {order['service']}\n"
+                f"Price: {order['price']}\n"
+                f"Link: {order['link']}"
+            ),
+            reply_markup=InlineKeyboardMarkup([[
+                InlineKeyboardButton("Approve", callback_data=f"approve_{uid}"),
+                InlineKeyboardButton("Reject", callback_data=f"reject_{uid}")
+            ]])
         )
 
         context.user_data["step"] = "waiting"
-        await update.message.reply_text(
-            "ပြေစာလက်ခံရရှိပါပြီ။ Admin စစ်ဆေးနေပါတယ်။"
-        )
+        await update.message.reply_text("ပြေစာလက်ခံရရှိပါပြီ။ Admin စစ်ဆေးနေပါတယ်။")
 
 async def admin_action(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    query = update.callback_query
-    await query.answer()
+    q = update.callback_query
+    await q.answer()
 
-    if query.from_user.id != ADMIN_ID:
-        await query.message.reply_text("Admin only.")
+    if q.from_user.id != ADMIN_ID:
         return
 
-    action, user_id = query.data.split("_")
-    user_id = int(user_id)
+    action, uid = q.data.split("_")
+    uid = int(uid)
 
     if action == "approve":
-        await context.bot.send_message(
-            user_id,
-            "ငွေလွှဲပြေစာကို Admin မှ အတည်ပြုပြီးပါပြီ။"
-        )
+        await context.bot.send_message(uid, "Admin မှ ငွေလွှဲပြေစာ အတည်ပြုပြီးပါပြီ။")
     else:
-        await context.bot.send_message(
-            user_id,
-            "ပြေစာကို ပြန်လည်စစ်ဆေးရန် လိုအပ်ပါတယ်။ Admin ကို ဆက်သွယ်ပါ။"
-        )
+        await context.bot.send_message(uid, "ပြေစာကို ပြန်လည်စစ်ဆေးရန် လိုအပ်ပါတယ်။")
 
-    await query.edit_message_reply_markup(reply_markup=None)
+    await q.edit_message_reply_markup(reply_markup=None)
 
 def main():
+    if not TOKEN or not ADMIN_ID:
+        raise ValueError("BOT_TOKEN နှင့် ADMIN_ID ထည့်ပါ။")
+
     app = Application.builder().token(TOKEN).build()
-
     app.add_handler(CommandHandler("start", start))
-    app.add_handler(CallbackQueryHandler(choose, pattern=r"^(views|level|members|myanmar)$"))
-    app.add_handler(CallbackQueryHandler(admin_action, pattern=r"^(approve|reject)_"))
-    app.add_handler(MessageHandler(filters.ALL & ~filters.COMMAND, message_handler))
-
+    app.add_handler(CallbackQueryHandler(choose, pattern="^(views|level|members|myanmar)$"))
+    app.add_handler(CallbackQueryHandler(admin_action, pattern="^(approve|reject)_"))
+    app.add_handler(MessageHandler(filters.ALL & ~filters.COMMAND, messages))
     app.run_polling()
 
 if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO)
     main()
